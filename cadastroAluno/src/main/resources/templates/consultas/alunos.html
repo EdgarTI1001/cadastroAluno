@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Alunos Avançada</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#4f46e5',
+                        'secondary': '#10b981',
+                        'dark-bg': '#1f2937',
+                        'dark-card': '#374151',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .table-container { overflow-x: auto; }
+        .table-row-hover { transition: all 0.2s ease-in-out; }
+        
+        .table-row-hover:hover {
+            background-color: #eef2ff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+
+        .dark .table-row-hover:hover {
+            background-color: #4b5563;
+            box-shadow: 0 4px 6px -1px rgba(255, 255, 255, 0.05);
+        }
+        .dark .table-row-hover {
+            background-color: #374151;
+        }
+        .dark #alunos-table thead {
+             background-color: #4f46e5;
+             color: white;
+        }
+
+        .spinner {
+            border-top-color: #4f46e5;
+            -webkit-animation: spin 1s ease-in-out infinite;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-dark-bg font-sans min-h-screen p-4 sm:p-8 transition-colors duration-500">
+
+    <div class="max-w-7xl mx-auto">
+        
+        <header class="mb-8 p-6 bg-white dark:bg-dark-card shadow-xl rounded-xl border-t-4 border-primary transition-colors duration-500">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-gray-800 dark:text-gray-100 mb-2">
+                        <i data-lucide="graduation-cap" class="inline-block w-8 h-8 mr-2 text-primary"></i>
+                        Consulta de Cadastro de Alunos
+                    </h1>
+                    <p class="text-gray-600 dark:text-gray-400 text-sm">
+                        Dados carregados via API REST do endpoint <code class="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded text-xs text-secondary font-mono">/api/alunos</code>.
+                    </p>
+                </div>
+                
+                <button id="theme-toggle" onclick="toggleTheme()" class="p-2 rounded-full bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200 shadow hover:bg-gray-200 dark:hover:bg-gray-500 transition-colors duration-200" title="Alternar Tema">
+                </button>
+            </div>
+        </header>
+
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <div class="flex-grow p-4 bg-white dark:bg-dark-card shadow-md rounded-lg transition-colors duration-500">
+                <label for="search-input" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <i data-lucide="search" class="inline-block w-4 h-4 mr-1"></i>
+                    Filtrar por Nome, CPF, Matrícula ou Curso:
+                </label>
+                <div class="relative">
+                    <input type="text" id="search-input" onkeyup="filterTable()" placeholder="Digite para filtrar..."
+                           class="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg focus:ring-primary focus:border-primary transition duration-150 ease-in-out">
+                    <i data-lucide="filter" class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400 dark:text-gray-500"></i>
+                </div>
+            </div>
+
+            <div class="p-4 bg-white dark:bg-dark-card shadow-md rounded-lg flex items-end">
+                <button id="reload-button" onclick="fetchAlunos()" 
+                        class="w-full sm:w-auto flex items-center justify-center bg-secondary hover:bg-secondary/90 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 disabled:opacity-50"
+                        title="Recarregar dados da API">
+                    <i data-lucide="rotate-cw" class="w-5 h-5 mr-2"></i>
+                    Recarregar Dados
+                </button>
+            </div>
+        </div>
+
+        <div class="table-container bg-white dark:bg-dark-card shadow-xl rounded-xl border border-gray-200 dark:border-gray-700 transition-colors duration-500">
+            
+            <div id="message-area" class="text-center p-16 hidden">
+            </div>
+
+            <table id="alunos-table" class="min-w-full divide-y divide-gray-200 dark:divide-gray-600 hidden">
+                <thead class="bg-primary/10 dark:bg-primary">
+                    <tr>
+                        <th onclick="sortTable('nome')" class="cursor-pointer px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider hover:bg-primary/20 dark:hover:bg-primary/90 transition-colors duration-200 rounded-tl-xl">
+                            Nome 
+                            <span id="sort-nome" class="ml-1 opacity-50"><i data-lucide="chevron-up-down" class="inline-block w-4 h-4"></i></span>
+                        </th>
+                        <th onclick="sortTable('cpf')" class="cursor-pointer px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider hover:bg-primary/20 dark:hover:bg-primary/90 transition-colors duration-200">CPF</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider">E-mail</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider">Matrícula</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider">Curso</th>
+                        <th onclick="sortTable('idade')" class="cursor-pointer px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider hover:bg-primary/20 dark:hover:bg-primary/90 transition-colors duration-200">
+                            Idade 
+                            <span id="sort-idade" class="ml-1 opacity-50"><i data-lucide="chevron-up-down" class="inline-block w-4 h-4"></i></span>
+                        </th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-white uppercase tracking-wider rounded-tr-xl">Cidade/Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body" class="bg-white dark:bg-dark-card divide-y divide-gray-100 dark:divide-gray-600">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/alunos';
+        const tableBody = document.getElementById('table-body');
+        const alunosTable = document.getElementById('alunos-table');
+        const messageArea = document.getElementById('message-area');
+        const reloadButton = document.getElementById('reload-button');
+        let allAlunosData = [];
+        let currentSort = { key: 'nome', direction: 'asc' };
+
+        function toggleTheme() {
+            const isDarkMode = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+            updateThemeIcon(isDarkMode);
+            if (alunosTable.classList.contains('hidden') === false) {
+                 renderTable(allAlunosData);
+            }
+        }
+
+        function updateThemeIcon(isDarkMode) {
+            const iconHtml = isDarkMode 
+                ? '<i data-lucide="sun" class="w-5 h-5"></i>' 
+                : '<i data-lucide="moon" class="w-5 h-5"></i>';
+            document.getElementById('theme-toggle').innerHTML = iconHtml;
+            lucide.createIcons();
+        }
+
+        function initializeTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            let isDarkMode = false;
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                document.documentElement.classList.add('dark');
+                isDarkMode = true;
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeIcon(isDarkMode);
+        }
+
+        function displayMessage(type, text) {
+            alunosTable.classList.add('hidden');
+            messageArea.classList.remove('hidden');
+            const isDarkMode = document.documentElement.classList.contains('dark');
+            let content = '';
+            let color = type === 'error' ? 'text-red-500' : 'text-primary dark:text-white';
+            
+            if (type === 'loading') {
+                content = `
+                    <div class="spinner w-8 h-8 border-4 rounded-full mx-auto mb-4 border-gray-200"></div>
+                    <p class="text-lg font-medium ${color}">${text}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Aguardando resposta do servidor...</p>
+                `;
+            } else if (type === 'error') {
+                content = `
+                    <i data-lucide="alert-triangle" class="h-10 w-10 mx-auto mb-4 ${color}"></i>
+                    <p class="text-xl font-semibold ${color}">Erro ao Carregar Dados</p>
+                    <p class="text-md text-gray-700 dark:text-gray-300 mt-2">${text}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Verifique se o backend Spring está rodando corretamente.</p>
+                `;
+            } else if (type === 'empty') {
+                color = 'text-gray-500 dark:text-gray-400';
+                content = `
+                    <i data-lucide="database" class="h-10 w-10 mx-auto mb-4 ${color}"></i>
+                    <p class="text-lg font-medium ${color}">${text}</p>
+                `;
+            }
+            
+            messageArea.innerHTML = content;
+            lucide.createIcons();
+        }
+
+        function createTableCell(text, isPrimary = false) {
+            const cell = document.createElement('td');
+            cell.classList.add('px-6', 'py-4', 'whitespace-nowrap', 'text-sm');
+            
+            if (isPrimary) {
+                cell.classList.add('font-semibold', 'text-primary', 'dark:text-secondary');
+            } else {
+                cell.classList.add('font-normal', 'text-gray-600', 'dark:text-gray-300');
+            }
+
+            cell.textContent = text || 'N/A';
+            return cell;
+        }
+
+        function sortTable(key) {
+            let direction = 'asc';
+            
+            if (currentSort.key === key) {
+                direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+            }
+            
+            currentSort = { key, direction };
+            
+            allAlunosData.sort((a, b) => {
+                let valA = a[key] !== null && a[key] !== undefined ? String(a[key]).toLowerCase() : '';
+                let valB = b[key] !== null && b[key] !== undefined ? String(b[key]).toLowerCase() : '';
+
+                if (key === 'idade') {
+                    valA = a[key] || 0;
+                    valB = b[key] || 0;
+                    if (valA < valB) return direction === 'asc' ? -1 : 1;
+                    if (valA > valB) return direction === 'asc' ? 1 : -1;
+                    return 0;
+                }
+
+                if (valA < valB) return direction === 'asc' ? -1 : 1;
+                if (valA > valB) return direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+            
+            updateSortIcons();
+            filterTable();
+        }
+        
+        function updateSortIcons() {
+            document.querySelectorAll('[id^="sort-"]').forEach(span => {
+                span.innerHTML = `<i data-lucide="chevron-up-down" class="inline-block w-4 h-4"></i>`;
+                span.classList.add('opacity-50');
+                span.classList.remove('text-primary', 'dark:text-secondary', 'opacity-100');
+            });
+
+            const currentSpan = document.getElementById(`sort-${currentSort.key}`);
+            if (currentSpan) {
+                const iconName = currentSort.direction === 'asc' ? 'chevron-up' : 'chevron-down';
+                currentSpan.innerHTML = `<i data-lucide="${iconName}" class="inline-block w-4 h-4"></i>`;
+                currentSpan.classList.remove('opacity-50');
+                currentSpan.classList.add('text-primary', 'dark:text-secondary', 'opacity-100');
+            }
+            lucide.createIcons();
+        }
+
+        function filterTable() {
+            const filterValue = document.getElementById('search-input').value.toLowerCase().trim();
+            
+            let dataToRender = [...allAlunosData];
+
+            if (filterValue) {
+                 dataToRender = allAlunosData.filter(aluno => {
+                    const searchableText = [
+                        aluno.nome, 
+                        aluno.cpf, 
+                        aluno.matricula, 
+                        aluno.curso, 
+                        aluno.cidade, 
+                        aluno.estado
+                    ].join(' ').toLowerCase();
+
+                    return searchableText.includes(filterValue);
+                });
+            }
+
+            renderTable(dataToRender);
+        }
+
+        function renderTable(alunos) {
+            tableBody.innerHTML = '';
+            
+            if (alunos.length === 0) {
+                const message = allAlunosData.length > 0 
+                    ? 'Nenhum aluno corresponde ao critério de busca.' 
+                    : 'Nenhum aluno encontrado no cadastro.';
+                displayMessage('empty', message);
+                document.getElementById('search-input').disabled = allAlunosData.length === 0;
+                return;
+            }
+
+            alunos.forEach((aluno, index) => {
+                const row = document.createElement('tr');
+                row.classList.add('table-row-hover'); 
+                
+                if (index % 2 === 0) {
+                     row.classList.add('bg-gray-50', 'dark:bg-gray-700/50');
+                }
+
+                row.appendChild(createTableCell(aluno.nome, true));
+                row.appendChild(createTableCell(aluno.cpf));
+                row.appendChild(createTableCell(aluno.email));
+                row.appendChild(createTableCell(aluno.matricula));
+                row.appendChild(createTableCell(aluno.curso));
+                row.appendChild(createTableCell(aluno.idade?.toString()));
+                
+                const location = `${aluno.cidade || 'N/A'} / ${aluno.estado || 'N/A'}`;
+                row.appendChild(createTableCell(location));
+                
+                tableBody.appendChild(row);
+            });
+            
+            messageArea.classList.add('hidden');
+            alunosTable.classList.remove('hidden');
+        }
+
+        async function fetchAlunos() {
+            displayMessage('loading', 'Carregando dados dos alunos...');
+            document.getElementById('search-input').disabled = true;
+            reloadButton.disabled = true;
+            reloadButton.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 mr-2 animate-spin"></i> Carregando...`;
+            lucide.createIcons();
+
+            const maxRetries = 3;
+            let currentRetry = 0;
+
+            while (currentRetry < maxRetries) {
+                try {
+                    const response = await fetch(API_URL);
+
+                    if (!response.ok) {
+                        throw new Error(`Erro HTTP: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    
+                    allAlunosData = data;
+                    currentSort = { key: 'nome', direction: 'asc' };
+                    sortTable('nome');
+                    
+                    document.getElementById('search-input').disabled = false;
+                    reloadButton.disabled = false;
+                    reloadButton.innerHTML = `<i data-lucide="rotate-cw" class="w-5 h-5 mr-2"></i> Recarregar Dados`;
+                    lucide.createIcons();
+                    return; 
+
+                } catch (error) {
+                    console.error("Tentativa de API falhou:", error.message);
+                    currentRetry++;
+
+                    if (currentRetry >= maxRetries) {
+                        displayMessage('error', `Falha ao conectar ou processar dados: ${error.message}`);
+                        document.getElementById('search-input').disabled = true;
+                        reloadButton.disabled = false;
+                        reloadButton.innerHTML = `<i data-lucide="rotate-cw" class="w-5 h-5 mr-2"></i> Recarregar Dados`;
+                        lucide.createIcons();
+                        break;
+                    }
+                    
+                    const delay = Math.pow(2, currentRetry) * 1000; 
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeTheme();
+            fetchAlunos();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
